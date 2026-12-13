@@ -1,6 +1,8 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// GUI app in every build: no console window pops up, not even in dev builds.
+#![windows_subsystem = "windows"]
 
 mod compress;
+mod picture;
 mod tools;
 
 use compress::{Cancel, Estimate, Outcome, VideoInfo};
@@ -71,6 +73,21 @@ async fn compress_video(app: AppHandle, cancel: State<'_, Cancel>, id: u32, path
 }
 
 #[tauri::command]
+async fn inspect_image(path: String) -> Result<picture::ImageInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || picture::inspect(&PathBuf::from(path)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Images don't need ffmpeg: decoding and encoding are done in Rust.
+#[tauri::command]
+async fn compress_image(path: String, mode: picture::Mode) -> Result<picture::ImageOutcome, String> {
+    tauri::async_runtime::spawn_blocking(move || picture::compress(&PathBuf::from(path), mode))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn cancel_job(cancel: State<'_, Cancel>) {
     cancel.cancel();
 }
@@ -78,7 +95,9 @@ fn cancel_job(cancel: State<'_, Cancel>) {
 #[tauri::command]
 async fn pick_files() -> Vec<String> {
     rfd::AsyncFileDialog::new()
+        .add_filter("Video & images", &[VIDEO_EXTS, picture::IMAGE_EXTS].concat())
         .add_filter("Video", VIDEO_EXTS)
+        .add_filter("Images", picture::IMAGE_EXTS)
         .pick_files()
         .await
         .unwrap_or_default()
@@ -111,6 +130,8 @@ fn main() {
             initial_files,
             inspect_video,
             compress_video,
+            inspect_image,
+            compress_image,
             cancel_job,
             pick_files,
             reveal

@@ -5,7 +5,7 @@
 <h1 align="center">FitClip</h1>
 
 <p align="center">
-  <b>Drop a video and get one that fits Discord's 10 MB limit.</b><br/>
+  <b>Drop a video and get one that fits Discord's 10 MB limit. Drop a photo and get it 3× smaller.</b><br/>
   Free, offline, no ads, no watermark. Built with Rust + Tauri.
 </p>
 
@@ -33,6 +33,10 @@ FitClip asks one question, **what's the limit**, and does the math for you:
 ## Features
 
 - 🎯 Presets: **Discord 10 MB · WhatsApp 16 MB · Email 25 MB · Nitro Basic 50 MB**, or any custom size
+- 🖼️ **Images too** (JPEG, PNG, BMP, TIFF), two modes:
+  - *No visible difference*: JPEGs re-encoded at high quality, PNGs reduced to a palette only when it measures as identical (PSNR ≥ 40 dB). Typically −50–80%.
+  - *Strictly lossless*: pixels untouched. PNGs re-packed with oxipng, JPEGs lose only camera metadata / GPS / thumbnails (orientation and colour profile are kept), BMP/TIFF become PNG.
+  - Never makes a file bigger: if nothing smaller is possible, the original is left alone.
 - 🔍 Shows the result before you start: "will be 720p 30 fps, good quality"
 - 🖱️ Drag & drop, batch queue, live progress, cancel at any time
 - 📱 Vertical phone videos stay vertical (rotation metadata respected)
@@ -66,6 +70,7 @@ cargo tauri build              # installer -> target/release/bundle/nsis
 src/
   main.rs      Tauri commands: probe, compress, cancel, file picker, reveal in Explorer
   compress.rs  probe -> plan (bitrate/resolution budget) -> 2-pass encode -> verify/retry
+  picture.rs   image pipeline: JPEG metadata strip / re-encode, PNG oxipng / palette with PSNR gate
   tools.rs     finds ffmpeg (next to exe, PATH, winget/scoop/choco), hides console windows
 ui/            plain HTML/CSS/JS, no framework, no bundler
 ```

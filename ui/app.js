@@ -5,14 +5,26 @@ const { getCurrentWebview } = window.__TAURI__.webview;
 // ------------------------------------------------------------ i18n
 const STRINGS = {
   en: {
-    tagline: "Squeezes any video under the size limit. Free, offline, no watermark.",
+    tagline: "Squeezes videos under a size limit and shrinks images. Free and offline.",
     custom: "Custom",
     email: "Email",
-    privacy: "Videos are compressed on this computer and never uploaded.",
+    videoLabel: "Video",
+    imageLabel: "Images",
+    modes: {
+      visual: { name: "No visible difference", gain: "−50–80%" },
+      lossless: { name: "Strictly lossless", gain: "pixels untouched" },
+    },
+    imgWorking: { visual: "Compressing with no visible difference", lossless: "Compressing losslessly" },
+    imgDone: { visual: "No visible difference", lossless: "Lossless" },
+    imgQueued: (res, mode) => `Image ${res}. ${mode}`,
+    imgOptimal: "Already optimal, can't make it smaller without visible loss.",
+    imgOptimalLossless: "Already optimal, can't make it smaller without losing quality.",
+    saved: (was, pct) => `Was ${was}, −${pct}%.`,
+    privacy: "Files are compressed on this computer and never uploaded.",
     clearDone: "Clear finished",
     noFfmpegTitle: "FFmpeg isn't installed",
     noFfmpegText: "FitClip needs FFmpeg to encode video. Install it with this command, then restart FitClip:",
-    idleTitle: "Drop a video into the press",
+    idleTitle: "Drop videos or images into the press",
     idleNote: "or click to choose files. The result is saved next to the original.",
     dropNow: "Let go to load the press",
     analyze: "Measuring the clip",
@@ -35,20 +47,35 @@ const STRINGS = {
     errors: {
       too_long: (mb) => `Too long to fit in ${mb} MB. Pick a bigger limit or trim the video first.`,
       not_video: () => "This file isn't a video FitClip can read.",
+      not_image: () => "This file isn't an image FitClip can read.",
+      unsupported_image: () => "FitClip compresses JPEG, PNG, BMP and TIFF images.",
       no_ffmpeg: () => "FFmpeg isn't installed. Install it and restart FitClip.",
     },
+    kb: "KB",
     mb: "MB",
     gb: "GB",
   },
   ru: {
-    tagline: "Сжимает любое видео под лимит. Бесплатно, оффлайн, без водяных знаков.",
+    tagline: "Сжимает видео под лимит и картинки без потерь. Бесплатно и оффлайн.",
     custom: "Своё",
     email: "Почта",
-    privacy: "Видео сжимается на этом компьютере и никуда не загружается.",
+    videoLabel: "Видео",
+    imageLabel: "Картинки",
+    modes: {
+      visual: { name: "Без видимой разницы", gain: "−50–80%" },
+      lossless: { name: "Строго без потерь", gain: "пиксели не меняются" },
+    },
+    imgWorking: { visual: "Сжимаю без видимой разницы", lossless: "Сжимаю без потерь" },
+    imgDone: { visual: "Без видимой разницы", lossless: "Без потерь" },
+    imgQueued: (res, mode) => `Картинка ${res}. ${mode}`,
+    imgOptimal: "Уже оптимально, меньше без видимых потерь не сделать.",
+    imgOptimalLossless: "Уже оптимально, меньше без потери качества не сделать.",
+    saved: (was, pct) => `Было ${was}, −${pct}%.`,
+    privacy: "Файлы сжимаются на этом компьютере и никуда не загружаются.",
     clearDone: "Убрать готовые",
     noFfmpegTitle: "Не установлен FFmpeg",
     noFfmpegText: "FitClip сжимает видео через FFmpeg. Установи его этой командой и перезапусти FitClip:",
-    idleTitle: "Кинь видео в пресс",
+    idleTitle: "Кинь видео или картинки в пресс",
     idleNote: "или нажми, чтобы выбрать файлы. Результат сохранится рядом с оригиналом.",
     dropNow: "Отпускай, пресс готов",
     analyze: "Измеряю клип",
@@ -71,8 +98,11 @@ const STRINGS = {
     errors: {
       too_long: (mb) => `Не влезет в ${mb} МБ. Выбери лимит побольше или сначала обрежь видео.`,
       not_video: () => "FitClip не может прочитать этот файл как видео.",
+      not_image: () => "FitClip не может прочитать этот файл как картинку.",
+      unsupported_image: () => "FitClip сжимает картинки JPEG, PNG, BMP и TIFF.",
       no_ffmpeg: () => "Не установлен FFmpeg. Установи его и перезапусти FitClip.",
     },
+    kb: "КБ",
     mb: "МБ",
     gb: "ГБ",
   },
@@ -84,15 +114,21 @@ document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = L[el.
 
 // ------------------------------------------------------------ helpers
 const VIDEO_EXT = /\.(mp4|mov|mkv|webm|avi|m4v|wmv|flv|ts|mts|m2ts|3gp|mpe?g)$/i;
+const IMAGE_EXT = /\.(jpe?g|jfif|png|bmp|tiff?)$/i;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const baseName = (p) => p.split(/[\\/]/).pop();
 const num = (x, d = 1) => x.toLocaleString(isRu ? "ru-RU" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const mbOf = (bytes) => bytes / 1048576;
-const fmtSize = (b) => {
+/** [number, unit] for the big readout; images are often under a megabyte. */
+const sizeParts = (b) => {
   const mb = mbOf(b);
-  return mb >= 1024 ? `${num(mb / 1024, 2)} ${L.gb}` : `${num(mb, mb >= 100 ? 0 : 1)} ${L.mb}`;
+  if (mb >= 1024) return [num(mb / 1024, 2), L.gb];
+  if (mb >= 1) return [num(mb, mb >= 100 ? 0 : 1), L.mb];
+  return [num(b / 1024, 0), L.kb];
 };
+const fmtSize = (b) => sizeParts(b).join(" ");
+const savedPct = (from, to) => Math.max(0, Math.round((1 - to / from) * 100));
 const fmtTime = (s) => {
   s = Math.round(s);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
@@ -152,12 +188,40 @@ function selectLimit(id, focus = true) {
   retarget();
 }
 
-/** Waiting clips follow the selector, with a fresh quality estimate. */
+// ------------------------------------------------------------ image mode
+let imageMode = localStorage.getItem("imageMode") === "lossless" ? "lossless" : "visual";
+
+function renderModes() {
+  const box = $("#modes");
+  box.innerHTML = "";
+  for (const id of ["visual", "lossless"]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "mode";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(imageMode === id));
+    b.innerHTML = `<span class="name">${L.modes[id].name}</span><span class="gain">${L.modes[id].gain}</span>`;
+    b.onclick = () => {
+      imageMode = id;
+      localStorage.setItem("imageMode", id);
+      renderModes();
+      retarget();
+    };
+    box.append(b);
+  }
+}
+
+/** Waiting files follow the selectors: clips get a fresh quality estimate. */
 function retarget() {
   for (const item of items) {
     if (item.status !== "queued") continue;
-    item.target = targetMb();
-    inspect(item);
+    if (item.kind === "image") {
+      item.mode = imageMode;
+      renderRow(item);
+    } else {
+      item.target = targetMb();
+      inspect(item);
+    }
   }
   renderChamber();
 }
@@ -169,6 +233,12 @@ let shown = null; // the item the press is showing (running or last finished)
 const items = [];
 
 function inspect(item) {
+  if (item.kind === "image") {
+    invoke("inspect_image", { path: item.path })
+      .then((info) => { item.info = info; renderRow(item); })
+      .catch(() => {});
+    return;
+  }
   const target = item.target;
   invoke("inspect_video", { path: item.path, targetMb: target })
     .then(({ info, estimate }) => {
@@ -183,9 +253,10 @@ function inspect(item) {
 
 function addFiles(paths) {
   for (const path of paths) {
-    if (!VIDEO_EXT.test(path)) continue;
+    const kind = VIDEO_EXT.test(path) ? "video" : IMAGE_EXT.test(path) ? "image" : null;
+    if (!kind) continue;
     if (items.some((i) => i.path === path && (i.status === "queued" || i.status === "working"))) continue;
-    const item = { id: nextId++, path, name: baseName(path), target: targetMb(), status: "queued", stage: "analyze", percent: 0 };
+    const item = { id: nextId++, kind, path, name: baseName(path), target: targetMb(), mode: imageMode, status: "queued", stage: "analyze", percent: 0 };
     items.push(item);
     renderRow(item);
     inspect(item);
@@ -205,8 +276,13 @@ async function pump() {
   renderRow(item);
   renderChamber();
   try {
-    item.result = await invoke("compress_video", { id: item.id, path: item.path, targetMb: item.target });
-    item.status = item.result.alreadyFits ? "fits" : "done";
+    if (item.kind === "image") {
+      item.result = await invoke("compress_image", { path: item.path, mode: item.mode });
+      item.status = item.result.alreadyOptimal ? "fits" : "done";
+    } else {
+      item.result = await invoke("compress_video", { id: item.id, path: item.path, targetMb: item.target });
+      item.status = item.result.alreadyFits ? "fits" : "done";
+    }
   } catch (e) {
     item.error = String(e);
     item.status = item.error === "cancelled" ? "cancelled" : "error";
@@ -242,6 +318,14 @@ function renderChamber(landed = false) {
     html = `${readout(targetMb(), L.mb)}
       <div class="title">${L.idleTitle}</div>
       <div class="note">${L.idleNote}</div>`;
+  } else if ((item.status === "working" || item.status === "queued") && item.kind === "image") {
+    // images take a second or two and report no progress: plates half-closed
+    state = "working";
+    squeeze = 0.45;
+    const [n, unit] = item.info ? sizeParts(item.info.sizeBytes) : ["…", ""];
+    html = `${readout(n, unit)}
+      <div class="title" title="${esc(item.path)}">${esc(item.name)}</div>
+      <div class="note">${esc(L.imgWorking[item.mode])}…</div>`;
   } else if (item.status === "working" || item.status === "queued") {
     state = "working";
     squeeze = 0.08 + (item.percent / 100) * 0.72;
@@ -254,17 +338,26 @@ function renderChamber(landed = false) {
     state = "done";
     squeeze = 0.62; // leave room for the result and its two buttons
     const r = item.result;
-    const was = item.info ? L.was(fmtSize(item.info.sizeBytes)) : "";
-    html = `${readout(num(mbOf(r.sizeBytes)), L.mb)}
-      <div class="note">${r.fits ? `<b>${L.done}.</b> ${was}` : L.over(fmtSize(r.sizeBytes))}</div>
+    let note;
+    if (item.kind === "image") {
+      const label = r.lossless ? L.imgDone.lossless : L.imgDone.visual;
+      note = `<b>${label}.</b> ${L.saved(fmtSize(r.originalBytes), savedPct(r.originalBytes, r.sizeBytes))}`;
+    } else {
+      const was = item.info ? L.was(fmtSize(item.info.sizeBytes)) : "";
+      note = r.fits ? `<b>${L.done}.</b> ${was}` : L.over(fmtSize(r.sizeBytes));
+    }
+    const [n, unit] = sizeParts(r.sizeBytes);
+    html = `${readout(n, unit)}
+      <div class="note">${note}</div>
       <div class="actions">
         <button class="btn" type="button" data-act="reveal">${L.reveal}</button>
         <button class="btn quiet" type="button" data-act="pick">${L.another}</button>
       </div>`;
   } else if (item.status === "fits") {
     state = "done";
-    html = `${readout(num(mbOf(item.result.sizeBytes)), L.mb)}
-      <div class="note">${L.fits(item.target)}</div>`;
+    const [n, unit] = sizeParts(item.result.sizeBytes);
+    html = `${readout(n, unit)}
+      <div class="note">${esc(fitsText(item))}</div>`;
   } else {
     state = "error";
     squeeze = 0.3;
@@ -284,7 +377,13 @@ function renderChamber(landed = false) {
   }
 }
 
+function fitsText(item) {
+  if (item.kind !== "image") return L.fits(item.target);
+  return item.mode === "lossless" ? L.imgOptimalLossless : L.imgOptimal;
+}
+
 function stageText(item) {
+  if (item.kind === "image") return `${L.imgWorking[item.mode]}…`;
   if (item.stage === "analyze") return L.analyze;
   return `${L[item.stage] || L.pass2}, ${Math.floor(item.percent)}%`;
 }
@@ -310,7 +409,23 @@ press.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------ manifest rows
+function imageRowSub(item) {
+  const i = item.info, r = item.result;
+  switch (item.status) {
+    case "queued": return L.imgQueued(i ? `${i.width}×${i.height}` : "", L.modes[item.mode].name.toLowerCase());
+    case "working": return stageText(item);
+    case "done": return `${r.lossless ? L.imgDone.lossless : L.imgDone.visual}. ${L.saved(fmtSize(r.originalBytes), savedPct(r.originalBytes, r.sizeBytes))}`;
+    case "fits": return fitsText(item);
+    case "cancelled": return L.cancelled;
+    case "error": {
+      const fn = L.errors[item.error];
+      return fn ? fn() : item.error.split("\n")[0];
+    }
+  }
+}
+
 function rowSub(item) {
+  if (item.kind === "image") return imageRowSub(item);
   const i = item.info, est = item.estimate;
   const src = i ? `${fmtRes(i.width, i.height)}, ${fmtTime(i.duration)}` : "";
   switch (item.status) {
@@ -338,6 +453,7 @@ function rowSub(item) {
 
 function rowSize(item) {
   if (item.status === "done") return fmtSize(item.result.sizeBytes);
+  if (item.kind === "image") return item.info ? fmtSize(item.info.sizeBytes) : "";
   if (item.info) return `${fmtSize(item.info.sizeBytes)} → ${item.target}`;
   return `→ ${item.target} ${L.mb}`;
 }
@@ -412,6 +528,7 @@ getCurrentWebview().onDragDropEvent(({ payload }) => {
 
 (async () => {
   renderLimits();
+  renderModes();
   renderChamber();
   if (!(await invoke("has_ffmpeg"))) $("#noFfmpeg").hidden = false;
   addFiles(await invoke("initial_files"));
