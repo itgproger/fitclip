@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FitClip</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="machine">
+    <header class="head">
+      <h1 class="mark">FitClip</h1>
+      <p class="tagline" data-i18n="tagline"></p>
+    </header>
+
+    <section class="banner" id="noFfmpeg" hidden>
+      <strong data-i18n="noFfmpegTitle"></strong>
+      <p data-i18n="noFfmpegText"></p>
+      <code>winget install Gyan.FFmpeg</code>
+    </section>
+
+    <div class="limits" id="limits" role="radiogroup"></div>
+
+    <section class="press" id="press" role="button" tabindex="0">
+      <div class="column left" aria-hidden="true"></div>
+      <div class="column right" aria-hidden="true"></div>
+      <div class="plate top" aria-hidden="true"><i></i><i></i></div>
+      <div class="chamber" id="chamber" aria-live="polite"></div>
+      <div class="plate bottom" aria-hidden="true"><i></i><i></i></div>
+    </section>
+
+    <ol class="manifest" id="queue"></ol>
+
+    <footer class="foot">
+      <span data-i18n="privacy"></span>
+      <button class="link" id="clearDone" type="button" hidden data-i18n="clearDone"></button>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

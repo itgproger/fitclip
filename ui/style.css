@@ -1,0 +1,293 @@
+/* FitClip: "hydraulic press" theme.
+   One family (Bahnschrift, ships with Windows) used at two widths:
+   condensed for numbers and the wordmark, normal for everything else. */
+:root {
+  --steel-900: #1f2326;
+  --steel-800: #262a2e;
+  --steel-700: #2e3338;
+  --steel-600: #3a4046;
+  --steel-500: #4a5158;
+  --steel-300: #8a939b;
+  --metal: #e4e7ea;
+  --signal: #ffc20e;
+  --ok: #7bc950;
+  --stop: #e2492f;
+
+  --squeeze: 0;            /* 0 = plates open, 1 = fully pressed; set from JS */
+  --travel: 56px;          /* how far each plate moves */
+  --font: "Bahnschrift", "DIN Alternate", "DIN 2014", "Arial Narrow", sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--steel-900);
+  color: var(--metal);
+  font: 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.machine {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 20px 22px 12px;
+}
+
+/* ------------------------------------------------------------ header */
+.head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.mark {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: -0.01em;
+}
+.tagline { margin: 0; color: var(--steel-300); font-size: 13.5px; }
+
+/* ------------------------------------------------------------ ffmpeg banner */
+.banner {
+  border-left: 4px solid var(--signal);
+  background: var(--steel-800);
+  padding: 10px 14px;
+}
+.banner p { margin: 3px 0 8px; color: var(--steel-300); }
+.banner code { padding: 3px 8px; background: #000; font: 13px Consolas, monospace; user-select: all; }
+
+/* ------------------------------------------------------------ limit selector
+   Reads like a stamped selector switch: flat steel segments, the chosen one
+   lit in signal yellow. */
+.limits {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  background: var(--steel-900);
+  border: 2px solid var(--steel-600);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.limit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 7px 10px 6px;
+  border: 0;
+  background: var(--steel-700);
+  cursor: pointer;
+  text-align: left;
+  transition: background .12s;
+}
+.limit:hover { background: var(--steel-600); }
+.limit .who { font-size: 12.5px; color: var(--steel-300); white-space: nowrap; }
+.limit .mb { font-size: 22px; line-height: 1.05; font-weight: 700; font-stretch: 75%; font-variant-numeric: tabular-nums; }
+.limit .mb small { font-size: 13px; font-weight: 400; margin-left: 2px; }
+.limit[aria-checked="true"] { background: var(--signal); color: #1a1a1a; }
+.limit[aria-checked="true"] .who { color: #4a3b00; }
+.limit input {
+  width: 2.4ch;
+  text-align: right;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  font-size: 22px; line-height: 1.05; font-weight: 700; font-stretch: 75%;
+  outline: none;
+}
+.limit input::-webkit-inner-spin-button { display: none; }
+
+/* ------------------------------------------------------------ the press */
+.press {
+  position: relative;
+  flex: none;
+  height: 360px;
+  padding: 0 18px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px),
+    var(--steel-800);
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: pointer;
+  outline-offset: 3px;
+}
+
+/* the two guide columns the plates slide on */
+.column {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 14px;
+  background: linear-gradient(90deg, #565e66, #7b848c 45%, #4a5158);
+}
+.column.left { left: 0; }
+.column.right { right: 0; }
+
+.plate {
+  position: absolute;
+  left: 6px; right: 6px;
+  height: 58px;
+  z-index: 2;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #5d656d, #444b52);
+  box-shadow: 0 0 0 1px #2a2f33 inset;
+  transition: transform .45s cubic-bezier(.3, .7, .2, 1);
+}
+/* safety stripe on the face of each plate that meets the clip */
+.plate::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--signal) 0 10px, #1a1a1a 10px 20px);
+}
+.plate.top { top: 0; transform: translateY(calc(var(--squeeze) * var(--travel))); }
+.plate.top::after { bottom: 0; }
+.plate.bottom { bottom: 0; transform: translateY(calc(var(--squeeze) * var(--travel) * -1)); }
+.plate.bottom::after { top: 0; }
+/* the ram above the top plate */
+.plate.top::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: 70px;
+  height: 120px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #4a5158, #8a939b 50%, #4a5158);
+}
+/* bolts */
+.plate i {
+  position: absolute;
+  top: 18px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #9aa3ab, #3a4046 70%);
+}
+.plate.bottom i { top: auto; bottom: 18px; }
+.plate i:first-child { left: 22px; }
+.plate i:last-child { right: 22px; }
+
+.press.over .plate::after { filter: brightness(1.2); }
+
+/* the space between the plates */
+.chamber {
+  position: absolute;
+  top: calc(58px + var(--squeeze) * var(--travel));
+  bottom: calc(58px + var(--squeeze) * var(--travel));
+  left: 18px; right: 18px;
+  transition: top .45s cubic-bezier(.3, .7, .2, 1), bottom .45s cubic-bezier(.3, .7, .2, 1);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  padding: 0 10px;
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: .9;
+}
+.readout .num { font-size: 96px; letter-spacing: -0.02em; }
+.readout .unit { font-size: 30px; font-weight: 400; color: var(--steel-300); }
+.chamber.done .readout .num { color: var(--ok); }
+.chamber.error .readout .num { color: var(--stop); }
+
+.chamber .title { font-size: 18px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chamber .note { color: var(--steel-300); font-size: 14px; max-width: 46ch; }
+.chamber .note b { color: var(--metal); font-weight: 600; }
+.chamber.error .note { color: #f3a093; }
+.chamber .actions { display: flex; gap: 8px; margin-top: 8px; }
+
+.btn {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--signal);
+  color: #1a1a1a;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn.quiet { background: var(--steel-600); color: var(--metal); }
+
+/* ------------------------------------------------------------ manifest (queue) */
+.manifest {
+  list-style: none;
+  margin: 0; padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 2px solid var(--steel-600);
+}
+.manifest::-webkit-scrollbar { width: 8px; }
+.manifest::-webkit-scrollbar-thumb { background: var(--steel-600); }
+
+.row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--steel-700);
+}
+.row .pip { width: 10px; height: 10px; background: var(--steel-500); }
+.row.working .pip { background: var(--signal); }
+.row.done .pip, .row.fits .pip { background: var(--ok); }
+.row.error .pip { background: var(--stop); }
+.row.doomed .pip { background: transparent; box-shadow: 0 0 0 2px var(--stop) inset; }
+.row.doomed .sub, .row.error .sub { color: #f3a093; }
+.row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.row .sub { display: block; font-weight: 400; color: var(--steel-300); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.row .size { font-variant-numeric: tabular-nums; font-stretch: 75%; font-size: 17px; white-space: nowrap; }
+.row.done .size { color: var(--ok); }
+.row .x {
+  width: 26px; height: 26px;
+  border: 0; border-radius: 4px;
+  background: transparent;
+  color: var(--steel-300);
+  font-size: 18px; line-height: 1;
+  cursor: pointer;
+}
+.row .x:hover { background: var(--steel-700); color: var(--metal); }
+
+.empty-hint { padding: 12px 4px; color: var(--steel-300); font-size: 13.5px; }
+
+/* ------------------------------------------------------------ footer */
+.foot { display: flex; justify-content: space-between; gap: 12px; color: var(--steel-300); font-size: 12.5px; }
+.link { border: 0; background: none; padding: 0; cursor: pointer; text-decoration: underline; color: var(--steel-300); }
+.link:hover { color: var(--metal); }
+
+/* the one orchestrated moment: plates land with a small thud when a job finishes */
+@keyframes thud {
+  0% { transform: translateY(calc(var(--squeeze) * var(--travel))); }
+  40% { transform: translateY(calc(var(--squeeze) * var(--travel) + 4px)); }
+  100% { transform: translateY(calc(var(--squeeze) * var(--travel))); }
+}
+.press.landed .plate.top { animation: thud .28s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plate { transition: none; }
+  .press.landed .plate.top { animation: none; }
+}
+
+@media (max-width: 500px) {
+  .limits { grid-template-columns: repeat(3, 1fr); }
+  .readout .num { font-size: 80px; }
+}
