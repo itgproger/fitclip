@@ -20,10 +20,14 @@ jobs:
         with:
           node-version: 22
 
+      # gyan.dev's own site rate-limits CI runners (503), so take the same
+      # build from the author's GitHub mirror.
       - name: Fetch FFmpeg (gyan.dev release essentials, GPLv3)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ffmpeg.zip
+          gh release download --repo GyanD/codexffmpeg --pattern "*-essentials_build.zip" --output ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
           $root = (Get-ChildItem ffmpeg-dl -Directory | Select-Object -First 1).FullName
           New-Item -ItemType Directory -Force ffmpeg | Out-Null
