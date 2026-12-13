@@ -42,16 +42,18 @@ FitClip asks one question, **what's the limit**, and does the math for you:
 
 ## Install
 
-A ready-made installer is coming to **Releases**. Until then, build from source (below). FitClip needs [FFmpeg](https://ffmpeg.org/):
+**[⬇ Download the latest release](https://github.com/itgproger/fitclip/releases/latest)** (Windows 10/11, 64-bit)
 
-```powershell
-winget install Gyan.FFmpeg
-```
+- `FitClip_x.y.z_x64-setup.exe` is the installer, no admin rights needed
+- `FitClip-portable.zip`: unzip anywhere and run `FitClip.exe`
+
+FFmpeg is bundled, nothing else to install. The app isn't code-signed yet, so Windows may say
+"Windows protected your PC": click **More info → Run anyway**.
 
 ## Build from source
 
 ```powershell
-# prerequisites: Rust (rustup), MSVC C++ build tools, FFmpeg
+# prerequisites: Rust (rustup), MSVC C++ build tools, FFmpeg on PATH (winget install Gyan.FFmpeg)
 cargo run                      # dev build
 cargo test                     # bitrate-planner unit tests
 cargo install tauri-cli --version "^2"
@@ -74,11 +76,21 @@ short clips, long clips, vertical video and impossible targets.
 ## Roadmap
 
 - [ ] "Compress for Discord" in the Explorer right-click menu
-- [ ] Bundle FFmpeg in the installer
+- [x] Bundle FFmpeg in the installer
 - [ ] GPU encoding (NVENC / QSV / AMF) for 5–10× speed
 - [ ] Trim before compressing
 - [ ] macOS / Linux builds via GitHub Actions
 
+## Releasing
+
+Push a tag and GitHub Actions builds the installer and portable zip and publishes the release:
+
+```powershell
+git tag v0.1.1
+git push origin v0.1.1
+```
+
 ## License
 
-MIT
+FitClip is MIT. Release builds bundle an [FFmpeg build by gyan.dev](https://www.gyan.dev/ffmpeg/builds/), which is licensed under GPLv3;
+its license ships in the `ffmpeg` folder and its source is available at [ffmpeg.org](https://ffmpeg.org/download.html).

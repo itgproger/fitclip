@@ -1,0 +1,67 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the Windows installer + portable zip
+# (with FFmpeg bundled) and publish them as a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch FFmpeg (gyan.dev release essentials, GPLv3)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
+          $root = (Get-ChildItem ffmpeg-dl -Directory | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force ffmpeg | Out-Null
+          Copy-Item "$root\bin\ffmpeg.exe", "$root\bin\ffprobe.exe" ffmpeg\
+          Copy-Item "$root\LICENSE" ffmpeg\LICENSE.txt
+          & ffmpeg\ffmpeg.exe -hide_banner -version | Select-Object -First 1
+
+      - name: Unit tests
+        run: cargo test
+
+      - name: Build installer and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: npx --yes @tauri-apps/cli@^2
+          args: --config tauri.release.conf.json
+          tagName: ${{ github.ref_name }}
+          releaseName: FitClip ${{ github.ref_name }}
+          releaseBody: |
+            **Download `FitClip_*_x64-setup.exe`** and run it. FFmpeg is included, nothing else to install.
+            Prefer no installer? Grab `FitClip-portable.zip`, unzip anywhere and run `FitClip.exe`.
+
+            Windows may show "Windows protected your PC" because the app isn't code-signed yet:
+            click **More info → Run anyway**.
+
+            Bundled FFmpeg build by gyan.dev, licensed GPLv3 (source: https://ffmpeg.org/download.html).
+          releaseDraft: false
+          prerelease: false
+
+      - name: Attach portable zip
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = Get-ChildItem target\release -Filter *.exe | Where-Object { $_.Name -match '^(?i)fitclip\.exe$' } | Select-Object -First 1
+          New-Item -ItemType Directory -Force portable\FitClip\ffmpeg | Out-Null
+          Copy-Item $exe.FullName portable\FitClip\FitClip.exe
+          Copy-Item ffmpeg\* portable\FitClip\ffmpeg\
+          Compress-Archive portable\FitClip FitClip-portable.zip
+          gh release upload "${{ github.ref_name }}" FitClip-portable.zip --clobber

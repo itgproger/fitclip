@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "ffmpeg/ffmpeg.exe": "ffmpeg/ffmpeg.exe",
+      "ffmpeg/ffprobe.exe": "ffmpeg/ffprobe.exe",
+      "ffmpeg/LICENSE.txt": "ffmpeg/LICENSE.txt"
+    }
+  }
+}

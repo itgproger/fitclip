@@ -25,6 +25,17 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/icon.png", "icons/icon.ico"]
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "publisher": "itgproger",
+    "copyright": "© 2026 itgproger. MIT License.",
+    "category": "Video",
+    "shortDescription": "Compress any video to fit Discord, WhatsApp or email limits",
+    "longDescription": "FitClip squeezes a video under a size limit (Discord 10 MB, WhatsApp 16 MB, email 25 MB or custom) with two-pass x264, entirely offline.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Russian"]
+      }
+    }
   }
 }
